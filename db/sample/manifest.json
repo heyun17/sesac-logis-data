@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-10-19T11:45:29",
+  "source": {
+    "dataset": "TPC-DS SF100",
+    "database": "tpcds-sf100.db",
+    "inventory_snapshot_date": "2002-12-26"
+  },
+  "sample": {
+    "purpose": "MVP team development sample",
+    "product_count": 100,
+    "selection_rule": [
+      "current item version",
+      "category exists",
+      "class exists",
+      "current price exists",
+      "wholesale cost exists",
+      "current price > 0",
+      "wholesale cost > 0",
+      "current price >= wholesale cost",
+      "non-null inventory in every warehouse",
+      "catalog sales history exists",
+      "catalog return history exists",
+      "sales and returns are restricted to inventory snapshot date or earlier",
+      "category/class diversity using class-ranked selection"
+    ]
+  },
+  "validation": {
+    "products": 100,
+    "warehouses": 15,
+    "inventory": 1500,
+    "stock_movements": 1500,
+    "expected_inventory": 1500,
+    "null_stock": 0,
+    "negative_stock": 0,
+    "duplicate_inventory_keys": 0,
+    "products_without_sales": 0,
+    "products_without_returns": 0,
+    "products_below_cost": 0,
+    "invalid_price": 0,
+    "null_price": 0,
+    "distinct_categories": 10,
+    "distinct_category_classes": 100,
+    "min_stock": 0,
+    "max_stock": 1000,
+    "avg_stock": 496.27
+  }
+}

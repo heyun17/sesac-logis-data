@@ -1,0 +1,101 @@
+product_id,sku,name,category,product_class,source_item_id,current_price,wholesale_cost,is_active
+1,SKU-000001,Books arts 001,Books,arts,AAAAAAAAMHDAAAAA,7.39,1.92,1
+2,SKU-000002,Books business 001,Books,business,AAAAAAAAINBLBAAA,6.56,5.31,1
+3,SKU-000003,Books computers 001,Books,computers,AAAAAAAAKIJBAAAA,4.13,2.68,1
+4,SKU-000004,Books cooking 001,Books,cooking,AAAAAAAAKGPOBAAA,6.92,0.92,1
+5,SKU-000005,Books entertainments 001,Books,entertainments,AAAAAAAAMPKFBAAA,4.62,1.12,1
+6,SKU-000006,Books fiction 001,Books,fiction,AAAAAAAAMIAAAAAA,7.78,4.20,1
+7,SKU-000007,Books history 001,Books,history,AAAAAAAAHPJFBAAA,8.06,6.93,1
+8,SKU-000008,Books home repair 001,Books,home repair,AAAAAAAAPCIFBAAA,5.22,4.33,1
+9,SKU-000009,Books mystery 001,Books,mystery,AAAAAAAAJLIJAAAA,2.27,1.63,1
+10,SKU-000010,Books parenting 001,Books,parenting,AAAAAAAAOACADAAA,3.77,0.63,1
+11,SKU-000011,Books reference 001,Books,reference,AAAAAAAAJJLOAAAA,13.98,9.36,1
+12,SKU-000012,Books romance 001,Books,romance,AAAAAAAAODFKCAAA,8.56,1.73,1
+13,SKU-000013,Books science 001,Books,science,AAAAAAAAALCKAAAA,6.53,0.83,1
+14,SKU-000014,Books self-help 001,Books,self-help,AAAAAAAAGFPNBAAA,0.11,0.06,1
+15,SKU-000015,Books sports 001,Books,sports,AAAAAAAAKNCJAAAA,7.64,6.20,1
+16,SKU-000016,Books travel 001,Books,travel,AAAAAAAAGLFEAAAA,3.40,1.25,1
+17,SKU-000017,Children infants 001,Children,infants,AAAAAAAAAIMIBAAA,9.47,5.01,1
+18,SKU-000018,Children newborn 001,Children,newborn,AAAAAAAAMKOJBAAA,3.09,2.13,1
+19,SKU-000019,Children school-uniforms 001,Children,school-uniforms,AAAAAAAAGGPGBAAA,9.58,0.29,1
+20,SKU-000020,Children toddlers 001,Children,toddlers,AAAAAAAANDKJCAAA,6.67,5.53,1
+21,SKU-000021,Electronics audio 001,Electronics,audio,AAAAAAAAEMKHCAAA,97.43,63.32,1
+22,SKU-000022,Electronics automotive 001,Electronics,automotive,AAAAAAAADJKJAAAA,4.47,3.08,1
+23,SKU-000023,Electronics camcorders 001,Electronics,camcorders,AAAAAAAAIFEGAAAA,3.05,0.94,1
+24,SKU-000024,Electronics cameras 001,Electronics,cameras,AAAAAAAAGDMLAAAA,4.59,2.11,1
+25,SKU-000025,Electronics disk drives 001,Electronics,disk drives,AAAAAAAAIOLIAAAA,4.89,4.10,1
+26,SKU-000026,Electronics dvd vcr players 001,Electronics,dvd/vcr players,AAAAAAAAPLBICAAA,4.26,3.10,1
+27,SKU-000027,Electronics karoke 001,Electronics,karoke,AAAAAAAAEECKCAAA,1.26,0.95,1
+28,SKU-000028,Electronics memory 001,Electronics,memory,AAAAAAAAAAKGBAAA,21.23,2.44,1
+29,SKU-000029,Electronics monitors 001,Electronics,monitors,AAAAAAAADFANBAAA,29.58,25.73,1
+30,SKU-000030,Electronics musical 001,Electronics,musical,AAAAAAAADJBJAAAA,4.07,2.48,1
+31,SKU-000031,Electronics personal 001,Electronics,personal,AAAAAAAABFBOBAAA,9.13,3.92,1
+32,SKU-000032,Electronics portable 001,Electronics,portable,AAAAAAAALJPIAAAA,1.39,0.82,1
+33,SKU-000033,Electronics scanners 001,Electronics,scanners,AAAAAAAAPEBKBAAA,2.44,1.80,1
+34,SKU-000034,Electronics stereo 001,Electronics,stereo,AAAAAAAAMIAFBAAA,84.70,27.74,1
+35,SKU-000035,Electronics televisions 001,Electronics,televisions,AAAAAAAAIJOOCAAA,6.99,4.52,1
+36,SKU-000036,Electronics wireless 001,Electronics,wireless,AAAAAAAAMFDFAAAA,3.73,0.28,1
+37,SKU-000037,Home accent 001,Home,accent,AAAAAAAAPMOFAAAA,4.55,1.59,1
+38,SKU-000038,Home bathroom 001,Home,bathroom,AAAAAAAADOLNCAAA,1.47,0.73,1
+39,SKU-000039,Home bedding 001,Home,bedding,AAAAAAAAGEJECAAA,53.17,5.66,1
+40,SKU-000040,Home blinds shades 001,Home,blinds/shades,AAAAAAAAMHIFAAAA,9.60,0.43,1
+41,SKU-000041,Home curtains drapes 001,Home,curtains/drapes,AAAAAAAAJLBBAAAA,7.06,2.75,1
+42,SKU-000042,Home decor 001,Home,decor,AAAAAAAADDIBBAAA,27.18,13.31,1
+43,SKU-000043,Home flatware 001,Home,flatware,AAAAAAAAGPKBAAAA,2.06,1.68,1
+44,SKU-000044,Home furniture 001,Home,furniture,AAAAAAAAMBKLBAAA,5.48,2.85,1
+45,SKU-000045,Home glassware 001,Home,glassware,AAAAAAAAGCEPCAAA,2.33,2.07,1
+46,SKU-000046,Home kids 001,Home,kids,AAAAAAAANBGBBAAA,0.61,0.48,1
+47,SKU-000047,Home lighting 001,Home,lighting,AAAAAAAABPPPAAAA,4.39,1.71,1
+48,SKU-000048,Home mattresses 001,Home,mattresses,AAAAAAAABHDFAAAA,0.64,0.46,1
+49,SKU-000049,Home paint 001,Home,paint,AAAAAAAAKALPCAAA,0.36,0.30,1
+50,SKU-000050,Home rugs 001,Home,rugs,AAAAAAAALIPJAAAA,4.00,1.56,1
+51,SKU-000051,Home tables 001,Home,tables,AAAAAAAAMNOACAAA,5.91,0.79,1
+52,SKU-000052,Home wallpaper 001,Home,wallpaper,AAAAAAAAIIDIBAAA,8.80,1.39,1
+53,SKU-000053,Jewelry birdal 001,Jewelry,birdal,AAAAAAAAAELJBAAA,2.82,0.14,1
+54,SKU-000054,Jewelry bracelets 001,Jewelry,bracelets,AAAAAAAAINFJAAAA,6.80,4.22,1
+55,SKU-000055,Jewelry consignment 001,Jewelry,consignment,AAAAAAAAPGOIAAAA,1.19,0.84,1
+56,SKU-000056,Jewelry costume 001,Jewelry,costume,AAAAAAAAOPEABAAA,3.06,2.66,1
+57,SKU-000057,Jewelry custom 001,Jewelry,custom,AAAAAAAAOFBACAAA,3.01,2.57,1
+58,SKU-000058,Jewelry diamonds 001,Jewelry,diamonds,AAAAAAAADLENAAAA,21.11,14.98,1
+59,SKU-000059,Jewelry earings 001,Jewelry,earings,AAAAAAAAGJIDAAAA,65.93,52.08,1
+60,SKU-000060,Jewelry estate 001,Jewelry,estate,AAAAAAAAFCGECAAA,2.33,1.86,1
+61,SKU-000061,Jewelry gold 001,Jewelry,gold,AAAAAAAAIEDLCAAA,8.95,3.77,1
+62,SKU-000062,Jewelry jewelry boxes 001,Jewelry,jewelry boxes,AAAAAAAAEHLJBAAA,7.68,3.14,1
+63,SKU-000063,Jewelry loose stones 001,Jewelry,loose stones,AAAAAAAAMGKKCAAA,5.81,1.06,1
+64,SKU-000064,Jewelry mens watch 001,Jewelry,mens watch,AAAAAAAABCKPAAAA,9.02,6.67,1
+65,SKU-000065,Jewelry pendants 001,Jewelry,pendants,AAAAAAAAIKDFAAAA,2.34,1.17,1
+66,SKU-000066,Jewelry rings 001,Jewelry,rings,AAAAAAAAAFJKCAAA,2.14,1.09,1
+67,SKU-000067,Jewelry semi-precious 001,Jewelry,semi-precious,AAAAAAAAKKOOCAAA,3.80,1.44,1
+68,SKU-000068,Jewelry womens watch 001,Jewelry,womens watch,AAAAAAAABGKIAAAA,8.60,5.07,1
+69,SKU-000069,Men accessories 001,Men,accessories,AAAAAAAAJCCHCAAA,41.13,28.79,1
+70,SKU-000070,Men pants 001,Men,pants,AAAAAAAALPCNCAAA,53.06,37.14,1
+71,SKU-000071,Men shirts 001,Men,shirts,AAAAAAAAOBLGCAAA,9.27,4.19,1
+72,SKU-000072,Men sports-apparel 001,Men,sports-apparel,AAAAAAAACKAJCAAA,9.16,5.67,1
+73,SKU-000073,Music classical 001,Music,classical,AAAAAAAAEEDOAAAA,0.84,0.43,1
+74,SKU-000074,Music country 001,Music,country,AAAAAAAAIAFJBAAA,0.66,0.27,1
+75,SKU-000075,Music pop 001,Music,pop,AAAAAAAAOFDLCAAA,3.63,2.79,1
+76,SKU-000076,Music rock 001,Music,rock,AAAAAAAAOEKEAAAA,5.49,4.55,1
+77,SKU-000077,Shoes athletic 001,Shoes,athletic,AAAAAAAAFJDMCAAA,21.71,10.20,1
+78,SKU-000078,Shoes kids 001,Shoes,kids,AAAAAAAAHGKNBAAA,4.27,2.86,1
+79,SKU-000079,Shoes mens 001,Shoes,mens,AAAAAAAAFMNFCAAA,4.19,1.63,1
+80,SKU-000080,Shoes womens 001,Shoes,womens,AAAAAAAAKIMFAAAA,6.31,3.66,1
+81,SKU-000081,Sports archery 001,Sports,archery,AAAAAAAAEFBJAAAA,9.46,5.77,1
+82,SKU-000082,Sports athletic shoes 001,Sports,athletic shoes,AAAAAAAAMMHBAAAA,6.92,0.56,1
+83,SKU-000083,Sports baseball 001,Sports,baseball,AAAAAAAAOCIKBAAA,8.25,1.39,1
+84,SKU-000084,Sports basketball 001,Sports,basketball,AAAAAAAAHFIMCAAA,2.08,0.91,1
+85,SKU-000085,Sports camping 001,Sports,camping,AAAAAAAAAOBDCAAA,1.82,0.11,1
+86,SKU-000086,Sports fishing 001,Sports,fishing,AAAAAAAABDDHCAAA,2.31,1.22,1
+87,SKU-000087,Sports fitness 001,Sports,fitness,AAAAAAAAEOCECAAA,0.76,0.50,1
+88,SKU-000088,Sports football 001,Sports,football,AAAAAAAAIDIOCAAA,9.63,0.64,1
+89,SKU-000089,Sports golf 001,Sports,golf,AAAAAAAANIJLCAAA,4.73,4.25,1
+90,SKU-000090,Sports guns 001,Sports,guns,AAAAAAAACGIGAAAA,3.08,2.34,1
+91,SKU-000091,Sports hockey 001,Sports,hockey,AAAAAAAAIFNLBAAA,1.33,0.41,1
+92,SKU-000092,Sports optics 001,Sports,optics,AAAAAAAAKELOCAAA,1.72,0.55,1
+93,SKU-000093,Sports outdoor 001,Sports,outdoor,AAAAAAAAIHGFAAAA,4.08,3.26,1
+94,SKU-000094,Sports pools 001,Sports,pools,AAAAAAAAIDMAAAAA,7.53,3.16,1
+95,SKU-000095,Sports sailing 001,Sports,sailing,AAAAAAAAEOAICAAA,3.84,2.46,1
+96,SKU-000096,Sports tennis 001,Sports,tennis,AAAAAAAAICAJAAAA,3.47,2.74,1
+97,SKU-000097,Women dresses 001,Women,dresses,AAAAAAAAJEAGAAAA,71.93,30.92,1
+98,SKU-000098,Women fragrances 001,Women,fragrances,AAAAAAAAAHKGCAAA,6.76,0.96,1
+99,SKU-000099,Women maternity 001,Women,maternity,AAAAAAAAMEHMAAAA,3.94,3.50,1
+100,SKU-000100,Women swimwear 001,Women,swimwear,AAAAAAAAMDPBAAAA,2.89,0.08,1
