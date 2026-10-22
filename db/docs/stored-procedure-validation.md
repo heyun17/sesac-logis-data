@@ -1,0 +1,116 @@
+# Stored Procedure Validation
+
+검증 대상:
+
+- `sp_stock_in`
+- `sp_stock_out`
+- MySQL 8.4 / Schema v2
+- `inventory` + `stock_movements` 원자적 변경
+
+## 구현 범위
+
+두 Stored Procedure는 다음 구간을 DB 계층에서 처리한다.
+
+1. 입력값 검증
+2. `START TRANSACTION`
+3. `SELECT ... FOR UPDATE` 재고 행 잠금
+4. 현재 재고 및 `expected_before` 검증
+5. 입고/출고 수량 검증
+6. `inventory` 변경
+7. `stock_movements` 이력 기록
+8. `COMMIT`
+9. SQL 예외 발생 시 `ROLLBACK`
+
+Schema v2에서 수동 입출고는 실제 ledger에 `movement_type='ADJUST'`로 기록한다.
+API/호출 관점의 요청 방향은 IN/OUT으로 유지한다.
+
+## 실제 검증 결과
+
+### 정상 출고
+
+- 초기 재고: 130
+- `sp_stock_out(1)` 실행
+- 결과: 130 → 129
+- ledger: `ADJUST`, `quantity_delta=-1`
+- 정상 처리 확인
+
+### 정상 입고
+
+- 초기 재고: 130
+- `sp_stock_in(1)` 실행
+- 결과: 130 → 131
+- ledger: `ADJUST`, `quantity_delta=+1`
+- 정상 처리 확인
+- 후속 출고로 재고 130 복구
+
+### STALE_PREVIEW
+
+고의로 실제 재고와 다른 `expected_before`를 전달했다.
+
+결과:
+
+- `STALE_PREVIEW` 발생
+- 재고: 130 → 130
+- movement 추가 없음
+
+### INSUFFICIENT_STOCK
+
+재고 130에서 131개 출고를 요청했다.
+
+결과:
+
+- `INSUFFICIENT_STOCK` 발생
+- 재고: 130 → 130
+- movement 추가 없음
+
+### UPDATE 이후 강제 오류 / ROLLBACK
+
+테스트 전용 Procedure에서:
+
+1. 재고 UPDATE 수행
+2. UPDATE 직후 강제 SQL 오류 발생
+3. EXIT HANDLER의 ROLLBACK 수행
+
+결과:
+
+- 오류 발생 전 재고: 130
+- UPDATE 후 오류 발생
+- 최종 재고: 130
+- `ROLLBACK SUCCESS = True`
+
+따라서 트랜잭션 중간 실패 시 재고 변경이 원복됨을 확인했다.
+
+### 동시 출고 경쟁
+
+동일 재고 130개에 대해 두 세션이 동시에:
+
+- 출고 수량: 80
+- `expected_before=130`
+
+으로 `sp_stock_out`을 호출했다.
+
+결과:
+
+- 요청 A: 성공, 130 → 50
+- 요청 B: `STALE_PREVIEW`
+- 성공 요청 수: 1
+- 두 요청이 모두 성공하여 음수 재고가 되는 현상 없음
+- 테스트 후 `sp_stock_in(80)`으로 재고 130 복구
+
+`SELECT ... FOR UPDATE`에 의해 동일 재고 행에 대한 동시 변경이 직렬화됨을 확인했다.
+
+## 최종 상태
+
+- 정상 IN: PASS
+- 정상 OUT: PASS
+- STALE_PREVIEW: PASS
+- INSUFFICIENT_STOCK: PASS
+- SQL 오류 후 ROLLBACK: PASS
+- 동시 출고 제어: PASS
+- 테스트 종료 후 재고 원상복구: PASS
+
+## 설치
+
+최종 MySQL 적재 이후 다음 명령으로 두 Procedure를 재설치할 수 있다.
+
+`python -m db.scripts.install_stock_procedures`
