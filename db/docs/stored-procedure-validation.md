@@ -139,3 +139,89 @@ API/호출 관점의 요청 방향은 IN/OUT으로 유지한다.
 `python -m db.scripts.install_read_procedures`
 
 `sp_stock_in`, `sp_stock_out`은 운영 설치 대상이 아니다.
+
+
+---
+
+## 2026-10-23 운영 READ ONLY Procedure 실측
+
+운영 적용 대상인 `sp_inventory_replenishment_status`를 실제 `sesac-db`에서 다시 호출해
+Procedure 속성, 상태 계산, 권장 발주량, 데이터 불변성을 검증했다.
+
+### Procedure 속성
+
+```text
+ROUTINE_NAME    sp_inventory_replenishment_status
+SQL_DATA_ACCESS READS SQL DATA
+SECURITY_TYPE   INVOKER
+```
+
+### 현재 Serving DB 상태 분포
+
+| 상태 | Row Count |
+| --- | ---: |
+| REORDER | 30 |
+| NORMAL | 14,970 |
+
+현재 Serving Subset에는 `CRITICAL`, `NO_POLICY` 대표 행이 존재하지 않아
+이번 실측에서는 `REORDER`, `NORMAL`만 실제 데이터로 호출했다.
+Procedure 정의 자체는 네 상태를 모두 처리한다.
+
+### REORDER 대표 호출
+
+- Product: 26
+- Warehouse: 8
+- Quantity on Hand: 62
+- Safety Stock: 48
+- Reorder Point: 62
+- Target Stock: 110
+- Minimum Order: 24
+- 결과 상태: **REORDER**
+- Recommended Order Qty: **48**
+
+계산:
+
+```text
+target_stock_qty - quantity_on_hand
+= 110 - 62
+= 48
+
+GREATEST(min_order_qty=24, 48)
+= 48
+```
+
+### NORMAL 대표 호출
+
+- Product: 1
+- Warehouse: 1
+- Quantity on Hand: 130
+- Reorder Point: 69
+- 결과 상태: **NORMAL**
+- Recommended Order Qty: **0**
+
+### READ ONLY 불변성 검증
+
+Procedure 호출 전:
+
+```text
+inventory rows   15,000
+inventory sum    2,382,182
+stock_movements  150,624
+```
+
+Procedure 호출 후:
+
+```text
+inventory rows   15,000
+inventory sum    2,382,182
+stock_movements  150,624
+```
+
+검증 결과:
+
+- Inventory Row Count unchanged: **PASS**
+- Inventory Quantity Sum unchanged: **PASS**
+- Stock Movement Count unchanged: **PASS**
+
+따라서 운영 Procedure가 조회·계산만 수행하고
+재고 및 Movement Ledger를 변경하지 않는 것을 실제 Serving DB에서 확인했다.
