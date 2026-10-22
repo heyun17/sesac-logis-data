@@ -141,3 +141,167 @@ product_id
 
 전체 Data Freeze의 `stock_movements` 343,821,281건을 대상으로 측정한 결과는 아니므로  
 대용량 전체 데이터 성능 수치로 해석하지 않는다.
+
+
+---
+
+## 2026-10-23 대용량 로컬 벤치마크
+
+기존 약 15만 건 Serving DB 측정과 별도로, 실제 Data Freeze v1의 `stock_movements`에서
+결정적으로 추출한 대용량 샘플을 MySQL에 적재해 동일 조회 패턴을 다시 검증했다.
+
+### 환경
+
+- OS: Windows 10 Pro 10.0.19045
+- CPU: 11th Gen Intel Core i7-1165G7 @ 2.80GHz
+- CPU: 4 cores / 8 logical threads
+- RAM: 31.73GB
+- MySQL: 8.4.11
+- MySQL 실행 형태: Docker
+- `innodb_buffer_pool_size`: 128MB
+- 원본 Parquet: D: HDD
+- Benchmark DB: `sesac_benchmark`
+
+Docker/WSL의 MySQL 물리 저장소가 Windows의 어느 물리 디스크에 매핑되는지는 별도로 확정하지 않았으므로,
+본 결과를 NVMe 전용 성능 수치로 해석하지 않는다.
+
+### Benchmark Dataset
+
+- Source: Data Freeze v1 `stock_movements`
+- Full Stock Movement: **343,821,281 rows**
+- Benchmark: **3,484,104 rows**
+- Full 대비 Row Count 비율: **약 1.01%**
+- MySQL 적재 후 Table Size: **524.64 MiB**
+  - Data: 445.00 MiB
+  - Index: 79.64 MiB
+- CSV Bulk Load: **1,748.70 sec / 29.15 min**
+- Target: `product_id=12480`, `warehouse_id=15`
+- Target Movement: **261 rows**
+- Date Range: **1998-01-17 ~ 2003-06-09**
+
+`information_schema.TABLES.TABLE_ROWS`는 InnoDB 추정치이므로 Row Count는
+`COUNT(*) = 3,484,104`를 기준으로 기록했다.
+
+Bulk Load 시간은 현재 로컬 환경의 관찰값이며 전체 Data Freeze 적재시간으로 단정하지 않는다.
+
+### 대표 조회
+
+```sql
+SELECT
+    movement_id,
+    product_id,
+    warehouse_id,
+    movement_type,
+    quantity_delta,
+    movement_date
+FROM sesac_benchmark.stock_movements_3484104
+WHERE product_id = 12480
+  AND warehouse_id = 15
+ORDER BY movement_date DESC, movement_id DESC
+LIMIT 20;
+```
+
+### 복합 인덱스 적용 전
+
+보유 인덱스:
+
+```text
+PRIMARY(movement_id)
+idx_bench_warehouse(warehouse_id)
+```
+
+실행계획:
+
+```text
+Limit 20
+└─ Sort: movement_date DESC, movement_id DESC
+   └─ Filter: product_id = 12480
+      └─ Index lookup: idx_bench_warehouse(warehouse_id=15)
+         actual rows = 231,690
+```
+
+실제 흐름:
+
+- `warehouse_id=15` 후보 **231,690 rows** 탐색
+- `product_id=12480` 필터 후 **261 rows**
+- 최신순 LIMIT 20을 위해 별도 Sort 발생
+
+워밍업 3회 후 10회 반복:
+
+| 지표 | 결과 |
+| --- | ---: |
+| 평균 | **3,774.328 ms** |
+| 중앙값 | **3,770.051 ms** |
+| 최소 | 3,638.456 ms |
+| 최대 | 3,953.357 ms |
+| 표준편차 | 97.278 ms |
+
+### 복합 인덱스 적용
+
+추가 인덱스:
+
+```sql
+CREATE INDEX idx_bench_product_warehouse_date
+ON sesac_benchmark.stock_movements_3484104
+(product_id, warehouse_id, movement_date, movement_id);
+```
+
+- Index 생성 시간: **13.34 sec**
+
+실행계획:
+
+```text
+Limit 20
+└─ Index lookup using idx_bench_product_warehouse_date
+   (product_id=12480, warehouse_id=15)
+   reverse
+```
+
+특징:
+
+- 상품 + 창고 범위를 복합 인덱스로 직접 탐색
+- 최신순 정렬은 Reverse Index Scan으로 처리
+- 별도 Sort 없음
+- LIMIT 20에서 즉시 종료
+
+워밍업 3회 후 10회 반복:
+
+| 지표 | 결과 |
+| --- | ---: |
+| 평균 | **0.986 ms** |
+| 중앙값 | **0.980 ms** |
+| 최소 | 0.790 ms |
+| 최대 | 1.174 ms |
+| 표준편차 | 0.123 ms |
+
+### 비교
+
+| 항목 | 복합 인덱스 없음 | 복합 인덱스 사용 |
+| --- | ---: | ---: |
+| 전체 테이블 | 3,484,104 | 3,484,104 |
+| 초기 후보 탐색 | 231,690 rows | 261-row key range |
+| 별도 Sort | 발생 | 없음 |
+| 평균 | 3,774.328 ms | 0.986 ms |
+| 중앙값 | 3,770.051 ms | 0.980 ms |
+| 최소 | 3,638.456 ms | 0.790 ms |
+| 최대 | 3,953.357 ms | 1.174 ms |
+| 평균 기준 개선 | - | **약 3,828배** |
+
+`3,774.328 / 0.986 ≈ 3,828` 기준이다.
+
+### 해석
+
+대용량 샘플에서는 단일 `warehouse_id` 인덱스만으로는
+23만 건 이상의 후보를 읽은 뒤 상품 조건을 필터링하고 정렬해야 했다.
+
+반면 실제 조회 패턴과 정렬 순서에 맞춘
+
+```text
+(product_id, warehouse_id, movement_date, movement_id)
+```
+
+복합 인덱스는 상품·창고 범위를 직접 찾고 최신순 조회까지 인덱스 순서로 해결했다.
+
+본 결과는 전체 343,821,281건을 MySQL에 적재한 결과가 아니라,
+Data Freeze v1에서 추출한 **3,484,104건 실데이터 샘플**에 대한 로컬 MySQL 실측이다.
+
