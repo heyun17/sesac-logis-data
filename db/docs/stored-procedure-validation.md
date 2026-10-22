@@ -1,5 +1,28 @@
 # Stored Procedure Validation
 
+## 운영 적용 상태 — 2026-10-22
+
+### 운영 적용
+
+`sp_inventory_replenishment_status`
+
+- 유형: **READ ONLY**
+- `products`, `warehouses`, `inventory`, `replenishment_policies`, `suppliers`를 조회한다.
+- 현재 재고와 보충정책을 결합해 `NORMAL`, `REORDER`, `CRITICAL`, `NO_POLICY` 상태를 계산한다.
+- 재주문이 필요한 경우 목표재고와 최소발주량을 기준으로 `recommended_order_qty`를 계산한다.
+- `INSERT`, `UPDATE`, `DELETE`를 수행하지 않는다.
+- 운영 재고 API의 멱등성 및 예상재고 검증 경로를 우회하지 않는다.
+
+### 운영 미적용 Prototype
+
+`sp_stock_in`, `sp_stock_out`
+
+- 로컬 Schema v2에서 Transaction, `SELECT ... FOR UPDATE`, ROLLBACK, 부족재고 차단, 동시 출고를 검증했다.
+- 두 Procedure는 `inventory`와 `stock_movements`를 직접 변경한다.
+- 운영 환경에서는 재고 API가 `stock_change_requests` 멱등성 및 `expected_before_quantity` 검증을 담당하므로, 별도의 DB 직접 쓰기 경로를 만들지 않기 위해 운영 적용 대상에서 제외했다.
+- 실행 가능한 SQL 및 설치 스크립트는 운영 브랜치에서 제거하되 아래 검증 결과는 기술 검증 기록으로 보존한다.
+
+
 검증 대상:
 
 - `sp_stock_in`
@@ -109,8 +132,10 @@ API/호출 관점의 요청 방향은 IN/OUT으로 유지한다.
 - 동시 출고 제어: PASS
 - 테스트 종료 후 재고 원상복구: PASS
 
-## 설치
+## 운영용 Procedure 설치
 
-최종 MySQL 적재 이후 다음 명령으로 두 Procedure를 재설치할 수 있다.
+운영 후보인 READ ONLY Procedure만 다음 명령으로 설치한다.
 
-`python -m db.scripts.install_stock_procedures`
+`python -m db.scripts.install_read_procedures`
+
+`sp_stock_in`, `sp_stock_out`은 운영 설치 대상이 아니다.
