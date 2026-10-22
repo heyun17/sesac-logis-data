@@ -1,0 +1,525 @@
+
+
+===== .\db\etl\sql\01_build_catalog_outbound_patch.sql : 90-170 =====
+  90:     GROUP BY s.cs_order_number
+  91: ),
+  92:
+  93: base AS (
+  94:     SELECT
+  95:         t.*,
+  96:
+  97:         od.recovered_sold_date_sk,
+  98:
+  99:         cr.cr_returned_date_sk,
+ 100:         cr.cr_return_quantity
+ 101:
+ 102:     FROM target t
+ 103:
+ 104:     LEFT JOIN order_dates od
+ 105:       ON od.cs_order_number = t.cs_order_number
+ 106:
+ 107:     LEFT JOIN raw.catalog_returns cr
+ 108:       ON cr.cr_order_number = t.cs_order_number
+ 109:      AND cr.cr_item_sk = t.cs_item_sk
+ 110: ),
+ 111:
+ 112: s0 AS (
+ 113:     SELECT
+ 114:         *,
+ 115:
+ 116:         COALESCE(
+ 117:             sold_date_sk_original,
+ 118:             recovered_sold_date_sk
+ 119:         ) AS sold_date_sk,
+ 120:
+ 121:         CASE
+ 122:             WHEN sold_date_sk_original IS NOT NULL
+ 123:                 THEN 'ORIGINAL'
+ 124:             ELSE 'EXACT_RECOVERY'
+ 125:         END AS sold_date_source,
+ 126:
+ 127:         CAST(
+ 128:             COALESCE(
+ 129:                 warehouse_sk_original,
+ 130:
+ 131:                 stable_between(
+ 132:                     'catalog|'
+ 133:                     || cs_order_number
+ 134:                     || '|'
+ 135:                     || cs_item_sk
+ 136:                     || '|warehouse|v1',
+ 137:                     1,
+ 138:                     15
+ 139:                 )
+ 140:             )
+ 141:             AS INTEGER
+ 142:         ) AS warehouse_sk,
+ 143:
+ 144:         CASE
+ 145:             WHEN warehouse_sk_original IS NOT NULL
+ 146:                 THEN 'ORIGINAL'
+ 147:             ELSE 'DETERMINISTIC_ENRICHMENT'
+ 148:         END AS warehouse_source,
+ 149:
+ 150:         cs_net_paid AS np0,
+ 151:
+ 152:         CASE
+ 153:             WHEN cs_ext_sales_price IS NOT NULL
+ 154:              AND cs_coupon_amt IS NOT NULL
+ 155:             THEN cs_ext_sales_price - cs_coupon_amt
+ 156:         END AS np1,
+ 157:
+ 158:         CASE
+ 159:             WHEN cs_ext_list_price IS NOT NULL
+ 160:              AND cs_ext_discount_amt IS NOT NULL
+ 161:              AND cs_coupon_amt IS NOT NULL
+ 162:             THEN cs_ext_list_price
+ 163:                  - cs_ext_discount_amt
+ 164:                  - cs_coupon_amt
+ 165:         END AS np2,
+ 166:
+ 167:         CASE
+ 168:             WHEN cs_net_paid_inc_ship IS NOT NULL
+ 169:              AND cs_ext_ship_cost IS NOT NULL
+ 170:             THEN cs_net_paid_inc_ship
+
+===== .\db\etl\sql\01_build_catalog_outbound_patch.sql : 440-610 =====
+ 440: quantity_final AS (
+ 441:     SELECT
+ 442:         *,
+ 443:
+ 444:         CAST(
+ 445:             CASE
+ 446:                 WHEN quantity_original IS NOT NULL
+ 447:                     THEN quantity_original
+ 448:
+ 449:                 WHEN recovered_quantity IS NOT NULL
+ 450:                     THEN recovered_quantity
+ 451:
+ 452:                 ELSE stable_between(
+ 453:                     'catalog|'
+ 454:                     || cs_order_number
+ 455:                     || '|'
+ 456:                     || cs_item_sk
+ 457:                     || '|sale_quantity|v1',
+ 458:
+ 459:                     CASE
+ 460:                         WHEN cr_return_quantity IS NOT NULL
+ 461:                             THEN cr_return_quantity
+ 462:                         ELSE 1
+ 463:                     END,
+ 464:
+ 465:                     100
+ 466:                 )
+ 467:             END
+ 468:             AS INTEGER
+ 469:         ) AS quantity,
+ 470:
+ 471:         CASE
+ 472:             WHEN quantity_original IS NOT NULL
+ 473:                 THEN 'ORIGINAL'
+ 474:
+ 475:             WHEN recovered_quantity IS NOT NULL
+ 476:                 THEN 'EXACT_RECOVERY'
+ 477:
+ 478:             ELSE 'DETERMINISTIC_ENRICHMENT'
+ 479:         END AS quantity_source
+ 480:
+ 481:     FROM quantity_resolved
+ 482: ),
+ 483:
+ 484: dated AS (
+ 485:     SELECT
+ 486:         q.*,
+ 487:
+ 488:         sold.d_date AS sold_date,
+ 489:         ret.d_date AS return_date,
+ 490:         original_ship.d_date AS original_ship_date
+ 491:
+ 492:     FROM quantity_final q
+ 493:
+ 494:     LEFT JOIN raw.date_dim sold
+ 495:       ON sold.d_date_sk = q.sold_date_sk
+ 496:
+ 497:     LEFT JOIN raw.date_dim ret
+ 498:       ON ret.d_date_sk = q.cr_returned_date_sk
+ 499:
+ 500:     LEFT JOIN raw.date_dim original_ship
+ 501:       ON original_ship.d_date_sk
+ 502:        = q.ship_date_sk_original
+ 503: ),
+ 504:
+ 505: ship_bounds AS (
+ 506:     SELECT
+ 507:         *,
+ 508:
+ 509:         CASE
+ 510:             WHEN return_date IS NULL
+ 511:                 THEN sold_date + 2
+ 512:
+ 513:             ELSE GREATEST(
+ 514:                 sold_date + 2,
+ 515:                 return_date - 180
+ 516:             )
+ 517:         END AS ship_date_min,
+ 518:
+ 519:         CASE
+ 520:             WHEN return_date IS NULL
+ 521:                 THEN sold_date + 90
+ 522:
+ 523:             ELSE LEAST(
+ 524:                 sold_date + 90,
+ 525:                 return_date - 4
+ 526:             )
+ 527:         END AS ship_date_max
+ 528:
+ 529:     FROM dated
+ 530: ),
+ 531:
+ 532: ship_resolved AS (
+ 533:     SELECT
+ 534:         *,
+ 535:
+ 536:         CASE
+ 537:             WHEN ship_date_sk_original IS NOT NULL
+ 538:                 THEN original_ship_date
+ 539:
+ 540:             WHEN ship_date_min = ship_date_max
+ 541:                 THEN ship_date_min
+ 542:
+ 543:             WHEN ship_date_min < ship_date_max
+ 544:                 THEN ship_date_min
+ 545:                      + CAST(
+ 546:                          stable_between(
+ 547:                              'catalog|'
+ 548:                              || cs_order_number
+ 549:                              || '|'
+ 550:                              || cs_item_sk
+ 551:                              || '|ship_date|v1',
+ 552:
+ 553:                              0,
+ 554:
+ 555:                              DATE_DIFF(
+ 556:                                  'day',
+ 557:                                  ship_date_min,
+ 558:                                  ship_date_max
+ 559:                              )
+ 560:                          )
+ 561:                          AS INTEGER
+ 562:                      )
+ 563:
+ 564:             ELSE NULL
+ 565:         END AS ship_date
+ 566:
+ 567:     FROM ship_bounds
+ 568: ),
+ 569:
+ 570: ship_final AS (
+ 571:     SELECT
+ 572:         s.*,
+ 573:
+ 574:         CAST(
+ 575:             COALESCE(
+ 576:                 s.ship_date_sk_original,
+ 577:                 generated.d_date_sk
+ 578:             )
+ 579:             AS INTEGER
+ 580:         ) AS ship_date_sk,
+ 581:
+ 582:         CASE
+ 583:             WHEN s.ship_date_sk_original IS NOT NULL
+ 584:                 THEN 'ORIGINAL'
+ 585:
+ 586:             WHEN s.ship_date_min = s.ship_date_max
+ 587:                 THEN 'EXACT_RECOVERY'
+ 588:
+ 589:             ELSE 'DETERMINISTIC_ENRICHMENT'
+ 590:         END AS ship_date_source
+ 591:
+ 592:     FROM ship_resolved s
+ 593:
+ 594:     LEFT JOIN raw.date_dim generated
+ 595:       ON generated.d_date = s.ship_date
+ 596: )
+ 597:
+ 598: SELECT
+ 599:     'catalog' AS channel,
+ 600:
+ 601:     cs_order_number,
+ 602:     cs_item_sk,
+ 603:
+ 604:     cs_bill_customer_sk,
+ 605:     cs_ship_customer_sk,
+ 606:     cs_ship_mode_sk,
+ 607:     cs_call_center_sk,
+ 608:     cs_catalog_page_sk,
+ 609:     cs_promo_sk,
+ 610:
+
+===== .\db\etl\sql\01b_reconcile_catalog_sale_return_quantity.sql : 140- =====
+
+===== .\db\etl\sql\01b_reconcile_catalog_sale_return_quantity.sql : 215- =====
+
+===== .\db\etl\sql\02_build_web_outbound_patch.sql : 90-170 =====
+  90:     GROUP BY s.ws_order_number
+  91: ),
+  92:
+  93: base AS (
+  94:     SELECT
+  95:         t.*,
+  96:
+  97:         od.recovered_sold_date_sk,
+  98:
+  99:         wr.wr_returned_date_sk,
+ 100:         wr.wr_return_quantity
+ 101:
+ 102:     FROM target t
+ 103:
+ 104:     LEFT JOIN order_dates od
+ 105:       ON od.ws_order_number = t.ws_order_number
+ 106:
+ 107:     LEFT JOIN raw.web_returns wr
+ 108:       ON wr.wr_order_number = t.ws_order_number
+ 109:      AND wr.wr_item_sk = t.ws_item_sk
+ 110: ),
+ 111:
+ 112: s0 AS (
+ 113:     SELECT
+ 114:         *,
+ 115:
+ 116:         COALESCE(
+ 117:             sold_date_sk_original,
+ 118:             recovered_sold_date_sk
+ 119:         ) AS sold_date_sk,
+ 120:
+ 121:         CASE
+ 122:             WHEN sold_date_sk_original IS NOT NULL
+ 123:                 THEN 'ORIGINAL'
+ 124:             ELSE 'EXACT_RECOVERY'
+ 125:         END AS sold_date_source,
+ 126:
+ 127:         CAST(
+ 128:             COALESCE(
+ 129:                 warehouse_sk_original,
+ 130:
+ 131:                 stable_between(
+ 132:                     'web|'
+ 133:                     || ws_order_number
+ 134:                     || '|'
+ 135:                     || ws_item_sk
+ 136:                     || '|warehouse|v1',
+ 137:                     1,
+ 138:                     15
+ 139:                 )
+ 140:             )
+ 141:             AS INTEGER
+ 142:         ) AS warehouse_sk,
+ 143:
+ 144:         CASE
+ 145:             WHEN warehouse_sk_original IS NOT NULL
+ 146:                 THEN 'ORIGINAL'
+ 147:             ELSE 'DETERMINISTIC_ENRICHMENT'
+ 148:         END AS warehouse_source,
+ 149:
+ 150:         ws_net_paid AS np0,
+ 151:
+ 152:         CASE
+ 153:             WHEN ws_ext_sales_price IS NOT NULL
+ 154:              AND ws_coupon_amt IS NOT NULL
+ 155:             THEN ws_ext_sales_price - ws_coupon_amt
+ 156:         END AS np1,
+ 157:
+ 158:         CASE
+ 159:             WHEN ws_ext_list_price IS NOT NULL
+ 160:              AND ws_ext_discount_amt IS NOT NULL
+ 161:              AND ws_coupon_amt IS NOT NULL
+ 162:             THEN ws_ext_list_price
+ 163:                  - ws_ext_discount_amt
+ 164:                  - ws_coupon_amt
+ 165:         END AS np2,
+ 166:
+ 167:         CASE
+ 168:             WHEN ws_net_paid_inc_ship IS NOT NULL
+ 169:              AND ws_ext_ship_cost IS NOT NULL
+ 170:             THEN ws_net_paid_inc_ship
+
+===== .\db\etl\sql\02_build_web_outbound_patch.sql : 440-610 =====
+ 440: quantity_final AS (
+ 441:     SELECT
+ 442:         *,
+ 443:
+ 444:         CAST(
+ 445:             CASE
+ 446:                 WHEN quantity_original IS NOT NULL
+ 447:                     THEN quantity_original
+ 448:
+ 449:                 WHEN recovered_quantity IS NOT NULL
+ 450:                     THEN recovered_quantity
+ 451:
+ 452:                 ELSE stable_between(
+ 453:                     'web|'
+ 454:                     || ws_order_number
+ 455:                     || '|'
+ 456:                     || ws_item_sk
+ 457:                     || '|sale_quantity|v1',
+ 458:
+ 459:                     CASE
+ 460:                         WHEN wr_return_quantity IS NOT NULL
+ 461:                             THEN wr_return_quantity
+ 462:                         ELSE 1
+ 463:                     END,
+ 464:
+ 465:                     100
+ 466:                 )
+ 467:             END
+ 468:             AS INTEGER
+ 469:         ) AS quantity,
+ 470:
+ 471:         CASE
+ 472:             WHEN quantity_original IS NOT NULL
+ 473:                 THEN 'ORIGINAL'
+ 474:
+ 475:             WHEN recovered_quantity IS NOT NULL
+ 476:                 THEN 'EXACT_RECOVERY'
+ 477:
+ 478:             ELSE 'DETERMINISTIC_ENRICHMENT'
+ 479:         END AS quantity_source
+ 480:
+ 481:     FROM quantity_resolved
+ 482: ),
+ 483:
+ 484: dated AS (
+ 485:     SELECT
+ 486:         q.*,
+ 487:
+ 488:         sold.d_date AS sold_date,
+ 489:         ret.d_date AS return_date,
+ 490:         original_ship.d_date AS original_ship_date
+ 491:
+ 492:     FROM quantity_final q
+ 493:
+ 494:     LEFT JOIN raw.date_dim sold
+ 495:       ON sold.d_date_sk = q.sold_date_sk
+ 496:
+ 497:     LEFT JOIN raw.date_dim ret
+ 498:       ON ret.d_date_sk = q.wr_returned_date_sk
+ 499:
+ 500:     LEFT JOIN raw.date_dim original_ship
+ 501:       ON original_ship.d_date_sk
+ 502:        = q.ship_date_sk_original
+ 503: ),
+ 504:
+ 505: ship_bounds AS (
+ 506:     SELECT
+ 507:         *,
+ 508:
+ 509:         CASE
+ 510:             WHEN return_date IS NULL
+ 511:                 THEN sold_date + 1
+ 512:
+ 513:             ELSE GREATEST(
+ 514:                 sold_date + 1,
+ 515:                 return_date - 240
+ 516:             )
+ 517:         END AS ship_date_min,
+ 518:
+ 519:         CASE
+ 520:             WHEN return_date IS NULL
+ 521:                 THEN sold_date + 120
+ 522:
+ 523:             ELSE LEAST(
+ 524:                 sold_date + 120,
+ 525:                 return_date - 2
+ 526:             )
+ 527:         END AS ship_date_max
+ 528:
+ 529:     FROM dated
+ 530: ),
+ 531:
+ 532: ship_resolved AS (
+ 533:     SELECT
+ 534:         *,
+ 535:
+ 536:         CASE
+ 537:             WHEN ship_date_sk_original IS NOT NULL
+ 538:                 THEN original_ship_date
+ 539:
+ 540:             WHEN ship_date_min = ship_date_max
+ 541:                 THEN ship_date_min
+ 542:
+ 543:             WHEN ship_date_min < ship_date_max
+ 544:                 THEN ship_date_min
+ 545:                      + CAST(
+ 546:                          stable_between(
+ 547:                              'web|'
+ 548:                              || ws_order_number
+ 549:                              || '|'
+ 550:                              || ws_item_sk
+ 551:                              || '|ship_date|v1',
+ 552:
+ 553:                              0,
+ 554:
+ 555:                              DATE_DIFF(
+ 556:                                  'day',
+ 557:                                  ship_date_min,
+ 558:                                  ship_date_max
+ 559:                              )
+ 560:                          )
+ 561:                          AS INTEGER
+ 562:                      )
+ 563:
+ 564:             ELSE NULL
+ 565:         END AS ship_date
+ 566:
+ 567:     FROM ship_bounds
+ 568: ),
+ 569:
+ 570: ship_final AS (
+ 571:     SELECT
+ 572:         s.*,
+ 573:
+ 574:         CAST(
+ 575:             COALESCE(
+ 576:                 s.ship_date_sk_original,
+ 577:                 generated.d_date_sk
+ 578:             )
+ 579:             AS INTEGER
+ 580:         ) AS ship_date_sk,
+ 581:
+ 582:         CASE
+ 583:             WHEN s.ship_date_sk_original IS NOT NULL
+ 584:                 THEN 'ORIGINAL'
+ 585:
+ 586:             WHEN s.ship_date_min = s.ship_date_max
+ 587:                 THEN 'EXACT_RECOVERY'
+ 588:
+ 589:             ELSE 'DETERMINISTIC_ENRICHMENT'
+ 590:         END AS ship_date_source
+ 591:
+ 592:     FROM ship_resolved s
+ 593:
+ 594:     LEFT JOIN raw.date_dim generated
+ 595:       ON generated.d_date = s.ship_date
+ 596: )
+ 597:
+ 598: SELECT
+ 599:     'web' AS channel,
+ 600:
+ 601:     ws_order_number,
+ 602:     ws_item_sk,
+ 603:
+ 604:     ws_bill_customer_sk,
+ 605:     ws_ship_customer_sk,
+ 606:     ws_ship_mode_sk,
+ 607:     ws_web_page_sk,
+ 608:     ws_web_site_sk,
+ 609:     ws_promo_sk,
+ 610:
+
+===== .\db\etl\sql\03_build_catalog_returns_patch.sql : 160- =====
+
+===== .\db\etl\sql\03_build_catalog_returns_patch.sql : 245- =====
+
+===== .\db\etl\sql\04_build_web_returns_patch.sql : 190- =====
+
+===== .\db\etl\sql\04_build_web_returns_patch.sql : 310- =====
