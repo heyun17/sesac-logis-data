@@ -305,3 +305,88 @@ Limit 20
 본 결과는 전체 343,821,281건을 MySQL에 적재한 결과가 아니라,
 Data Freeze v1에서 추출한 **3,484,104건 실데이터 샘플**에 대한 로컬 MySQL 실측이다.
 
+
+
+### 0.70M 규모 비교 벤치마크
+
+3.48M 결과가 특정 규모에만 나타난 현상인지 확인하기 위해 같은 원본 테이블에서
+결정적 조건 `MOD(product_id, 320) = 0`으로 **695,897 rows**를 추출해
+동일한 조회 조건과 인덱스 구성을 다시 측정했다.
+
+- Benchmark rows: **695,897**
+- Target: `product_id=12480`, `warehouse_id=15`
+- Target Movement: **261 rows**
+- Date Range: **1998-01-17 ~ 2003-06-09**
+- 초기 인덱스: `PRIMARY(movement_id)`, `idx_bench_warehouse(warehouse_id)`
+- 표본 테이블 생성 시간: **26.57 sec**
+
+복합 인덱스 적용 전 실행계획:
+
+```text
+Limit 20
+└─ Sort: movement_date DESC, movement_id DESC
+   └─ Filter: product_id = 12480
+      └─ Index lookup: idx_bench_warehouse(warehouse_id=15)
+         actual rows = 46,188
+```
+
+워밍업 3회 후 10회 반복:
+
+| 지표 | 복합 인덱스 없음 |
+| --- | ---: |
+| 평균 | **83.779 ms** |
+| 중앙값 | **83.306 ms** |
+| 최소 | 64.228 ms |
+| 최대 | 107.404 ms |
+| 표준편차 | 15.648 ms |
+
+동일한 복합 인덱스를 추가했다.
+
+```sql
+CREATE INDEX idx_bench_product_warehouse_date
+ON stock_movements_695897
+(product_id, warehouse_id, movement_date, movement_id);
+```
+
+- Index 생성 시간: **2.11 sec**
+
+적용 후 실행계획:
+
+```text
+Limit 20
+└─ Index lookup using idx_bench_product_warehouse_date
+   (product_id=12480, warehouse_id=15)
+   reverse
+```
+
+워밍업 3회 후 10회 반복:
+
+| 지표 | 복합 인덱스 사용 |
+| --- | ---: |
+| 평균 | **1.163 ms** |
+| 중앙값 | **1.132 ms** |
+| 최소 | 1.078 ms |
+| 최대 | 1.329 ms |
+| 표준편차 | 0.087 ms |
+
+평균 기준 개선 폭은 **약 72배**다.
+
+### 규모별 비교
+
+| Benchmark 규모 | 단일 warehouse 인덱스 | 복합 인덱스 | 평균 개선 |
+| --- | ---: | ---: | ---: |
+| 695,897 rows | 83.779 ms | 1.163 ms | 약 **72배** |
+| 3,484,104 rows | 3,774.328 ms | 0.986 ms | 약 **3,828배** |
+
+두 규모 모두 복합 인덱스 적용 후에는 별도 Sort가 사라지고,
+상품·창고 조건을 직접 Index Lookup한 뒤 Reverse Scan으로 LIMIT 20을 반환했다.
+
+약 5배 큰 3.48M 표본에서 단일 `warehouse_id` 인덱스의 후보 행도
+46,188 → 231,690으로 약 5배 증가했다. 관찰된 평균 지연은 83.779 ms → 3,774.328 ms로
+더 크게 악화됐지만, 이 차이는 InnoDB buffer pool 128MB, 캐시 상태, Docker 저장소,
+디스크 I/O 등 로컬 실행환경의 영향을 함께 받은 결과다. 따라서
+"데이터가 5배 늘면 항상 45배 느려진다"는 일반 법칙으로 해석하지 않는다.
+
+반면 본 실험 범위에서는 복합 인덱스 적용 후 두 규모 모두 약 1 ms 수준을 유지했다.
+이는 조회 조건과 정렬 순서를 함께 만족하는 복합 인덱스가 불필요한 후보 탐색과 정렬을
+제거했기 때문으로 해석한다.
