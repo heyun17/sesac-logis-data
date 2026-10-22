@@ -258,6 +258,8 @@ Spark 처리 과정에서 Row Count가 변경되는 Transform은 **왜 변경되
 
 MySQL에는 5년 전체 원천 상세 데이터를 모두 넣지 않고 서비스에 필요한 데이터만 적재할 예정입니다.
 
+MySQL Serving DB의 클라우드 운영 배포 기준은 **적재 후 약 1~3GB 목표, 최대 5GB 이하**입니다. 이 기준은 원본 Parquet/CSV 크기가 아니라 MySQL에 실제 적재된 Serving DB 저장 규모를 의미합니다. 따라서 전체 상세 이력과 대용량 원장은 HDFS/Spark 계층에 유지하고, MySQL에는 API·Dashboard·MCP·LLM에서 반복 조회하거나 운영 Transaction에 필요한 데이터만 선별합니다.
+
 따라서 Spark 결과는 가능하면 별도 Curated 경로에 저장해 주세요.
 
 예시:
