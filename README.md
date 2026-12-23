@@ -5,7 +5,7 @@ TPC-DS SF100 원천 데이터로 5년 치 물류 이력을 재구성하고, 서�
 > **이 저장소의 범위**
 > SESAC LOGIS는 SeSAC 과정에서 4명이 함께 만든 물류·재고 관리 시스템입니다(2026.10.15~10.23).
 > 팀 저장소가 비공개라, 제가 맡은 **데이터 가공과 MySQL** 중 혼자 작성한 파일만 커밋 기록과 함께 옮겼습니다.
-> 팀원과 함께 작성한 API·입출고 트랜잭션 코드와 프론트엔드, MCP, LLM, Spark 코드는 들어 있지 않습니다.
+> 팀원과 함께 작성한 API·입출고 트랜잭션 코드와 프론트엔드, MCP, LLM, Spark 코드는 들어 있지 않습니다. 트랜잭션은 제가 정리한 검증 기록만 있습니다.
 
 ## 결과
 
@@ -15,7 +15,9 @@ TPC-DS SF100 원천 데이터로 5년 치 물류 이력을 재구성하고, 서�
 | 상품×창고 재고 | 1,530,000건, 음수 재고 0건 | [데이터 재구성](db/docs/data-reconstruction.md) |
 | 생성기와 원장의 기말 재고 비교 | 1,530,000건 중 불일치 0건 | [검증 설명](db/validation/README.md) |
 | 전달 데이터 | 17종, Parquet 585개, 약 23.7GB, SHA-256 전부 일치 | [Data Freeze 명세](db/docs/data-freeze-v1-spec.md) |
-| 최근 이동 이력 조회(15만 행) | 평균 19.307ms → 1.404ms | [성능 검증](db/docs/mysql-performance-validation.md) |
+| 최근 이동 이력 조회, 348만 행 표본 | 평균 3,774.328ms → 0.986ms | [성능 검증](db/docs/mysql-performance-validation.md) |
+| 같은 조회, 서비스용 DB 15만 행 | 평균 19.307ms → 1.404ms | [성능 검증](db/docs/mysql-performance-validation.md) |
+| 동시 출고, 롤백, 중복 요청, 커밋 장애 시험 | 9개 항목 모두 통과 | [트랜잭션 검증](db/docs/transaction-reliability-validation.md) |
 
 ## 데이터 흐름
 
@@ -48,7 +50,7 @@ flowchart LR
 
 | 위치 | 내용 |
 |---|---|
-| [`db/docs`](db/docs) | 데이터셋 선정, 재구성 방식, ERD, 성능·프로시저 검증 |
+| [`db/docs`](db/docs) | [날짜별 결정 기록](db/docs/data-db-decision-log.md), 데이터셋 선정, 재구성 방식, ERD, 성능·트랜잭션·프로시저 검증 |
 | [`db/etl`](db/etl) | 상품 마스터, 판매·반품 정리, 발주·입고 생성, Parquet 내보내기 |
 | [`db/validation`](db/validation) | 원장, 계보, 시간 순서, 발주 정책 재계산 검증 |
 | [`db/schema`](db/schema) | MySQL 스키마(15개 테이블), 조회용 프로시저 |
